@@ -7,6 +7,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "homepage": "https://adminforth.dev/docs/tutorial/Plugins/bulk-ai-flow/",
   "repository": {
     "type": "git",
@@ -28,16 +31,16 @@
   "license": "MIT",
   "description": "Bulk AI workflow plugin for AdminForth for batch field generation and image processing",
   "devDependencies": {
-    "@types/node": "latest",
-    "adminforth": "^4.25.0",
-    "semantic-release": "^24.2.1",
+    "@types/node": "^22.20.7",
+    "adminforth": "^4.28.3",
+    "semantic-release": "^25.0.9",
     "semantic-release-slack-bot": "^4.0.2",
-    "typescript": "^5.7.3"
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@types/handlebars": "^4.0.40",
-    "handlebars": "^4.7.8",
-    "zod": "^4.3.6"
+    "handlebars": "^4.7.10",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "adminforth": "^4.25.0"
