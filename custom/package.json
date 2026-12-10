@@ -10,6 +10,6 @@
   "author": "DevForth (https://devforth.io)",
   "license": "ISC",
   "dependencies": {
-    "p-limit": "^4.0.0"
+    "p-limit": "^7.3.3"
   }
 }
