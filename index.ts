@@ -1170,6 +1170,10 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     server.endpoint({
       method: 'GET',
       path: `/plugin/${this.pluginInstanceId}/averageDuration`,
+      agent: {
+        onlyReadsData: true,
+        callsExternalServices: false,
+      },
       handler: async () => {
         return {
           totalCalls: this.totalCalls,
