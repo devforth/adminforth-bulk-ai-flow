@@ -1100,21 +1100,21 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           // Convert decimal fields to numbers
           if (decimalFieldsArray.length > 0) {
             for (const fieldName of decimalFieldsArray) {
-              if (recordFields.hasOwnProperty(fieldName)) {
+              if (recordFields[fieldName] != null && recordFields[fieldName] !== '') {
                 recordFields[fieldName] = `${recordFields[fieldName]}`;
               }
             }
           }
           if (integerFieldsArray.length > 0) {
             for (const fieldName of integerFieldsArray) {
-              if (recordFields.hasOwnProperty(fieldName)) {
+              if (recordFields[fieldName] != null && recordFields[fieldName] !== '') {
                 recordFields[fieldName] = parseInt(recordFields[fieldName], 10);
               }
             }
           }
           if (floatFieldsArray.length > 0) {
             for (const fieldName of floatFieldsArray) {
-              if (recordFields.hasOwnProperty(fieldName)) {
+              if (recordFields[fieldName] != null && recordFields[fieldName] !== '') {
                 recordFields[fieldName] = parseFloat(recordFields[fieldName]);
               }
             }

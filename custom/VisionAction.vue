@@ -72,7 +72,7 @@ import { useI18n } from 'vue-i18n';
 import { AdminUser, type AdminForthResourceCommon } from '@/types/Common';
 import { useCoreStore } from '@/stores/core';
 import { useFiltersStore } from '@/stores/filters';
-import { PROMPT_CATEGORY, isRegenerating, recordError, type GenerationAction, type PromptCategory, type RecordState } from './reviewModel';
+import { PROMPT_CATEGORY, fieldChange, isRegenerating, recordError, type GenerationAction, type PromptCategory, type RecordState } from './reviewModel';
 
 const DURATION_RE = /\b\d+\.\d+s\b/g;
 const RETRY_IN_RE = /Please retry in [\d.]+s\.?/g;
@@ -794,7 +794,7 @@ async function fetchImages(record: RecordState, recordId: string) {
 
 async function prepareDataForRecords(records: RecordState[]) {
   const checkedItems = records.map(record => ({
-    ...record.data,
+    ...Object.fromEntries(Object.entries(record.data).filter(([field]) => fieldChange(record, props.meta, field) !== 'same')),
     [primaryKey]: record.id,
   }));
 
