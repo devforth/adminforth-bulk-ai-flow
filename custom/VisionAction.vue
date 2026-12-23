@@ -985,7 +985,7 @@ async function uploadImage(imgBlob, id, fieldName) {
 
     isError.value = true;
     errorMessage.value = t('Failed to upload images. Please, try to re-run the action.');
-    return null;
+    return;
   }
 }
 

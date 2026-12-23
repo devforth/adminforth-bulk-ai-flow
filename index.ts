@@ -113,7 +113,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     for (const [key, value] of Object.entries(source)) {
       const templateStr = valueSelector(value);
       try {
-        const tpl = Handlebars.compile(templateStr);
+        const tpl = Handlebars.compile(templateStr, { noEscape: true });
         compiled[key] = tpl(templateContext);
       } catch {
         compiled[key] = templateStr;
