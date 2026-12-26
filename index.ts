@@ -90,6 +90,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
   totalDuration: number;
   rateLimiters: Record<string, RateLimiter> = {};
   sessionIds: Set<string> = new Set();
+  outputImagesPluginInstanceIds: Record<string, string> = {};
 
   constructor(options: PluginOptions) {
     super(options, import.meta.url);
@@ -392,7 +393,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     const fieldTasks = Object.keys(this.options?.generateImages || {}).map(async (key) => {
       if ( record[key] && filterFilledFields ) {
         const plugin = this.adminforth.activatedPlugins.find(p => 
-          p.resourceConfig!.resourceId === this.resourceConfig.resourceId &&
+          p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
           p.pluginOptions.pathColumnName === key
         );
         const image_url = await plugin!.pluginOptions.storageAdapter.getDownloadUrl(record[key]);
@@ -670,27 +671,6 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
       }
     }
 
-    const outputImagesPluginInstanceIds: Record<string, string> = {};
-    //check if Upload plugin is installed on all attachment fields
-    if (this.options.generateImages) {
-      for (const [key, value] of Object.entries(this.options.generateImages)) {
-        const plugin = adminforth.activatedPlugins.find(p => 
-          p.resourceConfig!.resourceId === this.resourceConfig.resourceId &&
-          p.pluginOptions.pathColumnName === key
-        );
-        if (!plugin) {
-          throw new Error(`Plugin for attachment field '${key}' not found in resource '${this.resourceConfig.resourceId}', please check if Upload Plugin is installed on the field ${key}`);
-        }
-        if (!plugin.pluginOptions.storageAdapter.objectCanBeAccesedPublicly()) {
-          throw new Error(`Upload Plugin for attachment field '${key}' in resource '${this.resourceConfig.resourceId}' 
-            uses adapter which is not configured to store objects in public way, so it will produce only signed private URLs which can not be used in HTML text of blog posts.
-            Please configure adapter in such way that it will store objects publicly (e.g.  for S3 use 'public-read' ACL).  
-          `);
-        }
-          outputImagesPluginInstanceIds[key] = plugin.pluginInstanceId;
-      }
-    }
-
     const outputFields = [
       ...outputFieldsForAnalizeFromImages,
       ...outputPlainFields,
@@ -724,7 +704,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         outputFieldsForAnalizeFromImages: outputFieldsForAnalizeFromImages,
         outputPlainFields: outputPlainFields,
         primaryKey: this.primaryKeyColumn.name,
-        outputImagesPluginInstanceIds: outputImagesPluginInstanceIds,
+        outputImagesPluginInstanceIds: this.outputImagesPluginInstanceIds, // filled when all plugins are active
         isFieldsForAnalizeFromImages: this.options.fillFieldsFromImages ? Object.keys(this.options.fillFieldsFromImages).length > 0 : false,
         isFieldsForAnalizePlain: this.options.fillPlainFields ? Object.keys(this.options.fillPlainFields).length > 0 : false,
         isImageGeneration: this.options.generateImages ? Object.keys(this.options.generateImages).length > 0 : false,
@@ -816,7 +796,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         }
 
         const plugin = adminforth.activatedPlugins.find(p => 
-          p.resourceConfig!.resourceId === this.resourceConfig.resourceId &&
+          p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
           p.pluginOptions.pathColumnName === key
         );
         if (!plugin) {
@@ -834,6 +814,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
             Please configure adapter in such way that it will store objects publicly (e.g.  for S3 use 'public-read' ACL).  
           `);
         }
+        this.outputImagesPluginInstanceIds[key] = plugin.pluginInstanceId;
       }
     }
     if ((this.options.fillFieldsFromImages || this.options.fillPlainFields || this.options.generateImages) && !this.options.provideAdditionalContextForRecord) {
@@ -981,7 +962,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     const previews: Record<string, string | null> = {};
     for (const key of Object.keys(this.options.generateImages || {})) {
       const uploadPlugin = this.adminforth.activatedPlugins.find(p =>
-        p.resourceConfig!.resourceId === this.resourceConfig.resourceId &&
+        p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
         p.pluginOptions.pathColumnName === key
       ) as any;
       const holder = { [key]: record[key] };
