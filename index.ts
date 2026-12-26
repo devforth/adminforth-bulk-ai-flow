@@ -70,6 +70,19 @@ async function resolveBoolOrFn(val: any, ctx: AccessCheckContext): Promise<boole
 
 const STUB_MODE = false;
 const jobs = new Map(); 
+/** An older core or MongoDB connector rounds or refuses such text, and ClickHouse shows it rounded, so there it stays a number. */
+function keepsLongIntegers(connector: any, column: AdminForthResourceColumn): boolean {
+  if (/Int\d/.test(column._underlineType ?? '')) {
+    return false;
+  }
+  try {
+    const values = connector.getPrimaryKeyValues({ columns: [{ ...column, primaryKey: true }] }, '9007199254740993');
+    return String(values[column.name]) === '9007199254740993';
+  } catch {
+    return false;
+  }
+}
+
 export default class  BulkAiFlowPlugin extends AdminForthPlugin {
   options: PluginOptions;
   primaryKeyColumn!: AdminForthResourceColumn;
@@ -1108,7 +1121,12 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           if (integerFieldsArray.length > 0) {
             for (const fieldName of integerFieldsArray) {
               if (recordFields[fieldName] != null && recordFields[fieldName] !== '') {
-                recordFields[fieldName] = parseInt(recordFields[fieldName], 10);
+                const value = recordFields[fieldName];
+                const number = parseInt(value, 10);
+                // a JS number rounds integers past 2^53
+                const keepText = !Number.isSafeInteger(number) && typeof value === 'string' && /^\s*-?\d+\s*$/.test(value)
+                  && keepsLongIntegers(this.adminforth.connectors[this.resourceConfig.dataSource], this.resourceConfig.columns.find((c) => c.name === fieldName)!);
+                recordFields[fieldName] = keepText ? BigInt(value).toString() : number;
               }
             }
           }
