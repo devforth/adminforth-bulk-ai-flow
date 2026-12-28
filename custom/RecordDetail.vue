@@ -1,9 +1,9 @@
 <template>
   <div class="af-review-record @container/detail flex min-h-0 flex-col">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-lightFormBorder px-4 py-3 dark:border-darkFormBorder">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
       <div class="min-w-0 flex-1 basis-full @md/detail:basis-0">
-        <h4 class="truncate text-sm font-semibold text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ label }}</h4>
-        <p class="text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+        <h4 class="truncate text-sm font-semibold text-text">{{ label }}</h4>
+        <p class="text-xs text-text-muted">
           {{ t('Record {position} of {total}', { position, total }) }}
           <i18n-t keypath="· {up} {down} to move, {space} to include" tag="span" class="hidden @3xl/review:inline">
             <template #up><kbd :class="KBD_CLASSES">↑</kbd></template>
@@ -29,19 +29,19 @@
 
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="record.status === 'pending'" class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-        <IconClock class="w-6 h-6 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText" aria-hidden="true" />
-        <p class="text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ t('This record is waiting for its turn.') }}</p>
+        <IconClock class="w-6 h-6 text-text-faint" aria-hidden="true" />
+        <p class="text-sm text-text-muted">{{ t('This record is waiting for its turn.') }}</p>
       </div>
 
       <template v-else>
-        <div class="hidden gap-3 border-b border-lightFormBorder bg-lightFormHeading px-4 py-2 text-xs font-medium text-lightInputIconColor dark:border-darkFormBorder dark:bg-darkFormHeading dark:text-darkInputIconColor @lg/detail:grid @lg/detail:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
+        <div class="hidden gap-3 border-b border-border bg-surface-subtle px-4 py-2 text-xs font-medium text-text-muted @lg/detail:grid @lg/detail:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
           <span>{{ t('Current') }}</span>
           <span></span>
           <span>{{ t('Generated') }}</span>
         </div>
 
-        <div v-if="meta.isAttachFiles" class="flex flex-col gap-2 border-b border-lightFormBorder px-4 py-3 dark:border-darkFormBorder">
-          <span class="text-sm font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ t('Source images') }}</span>
+        <div v-if="meta.isAttachFiles" class="flex flex-col gap-2 border-b border-border px-4 py-3">
+          <span class="text-sm font-medium text-text">{{ t('Source images') }}</span>
           <div v-if="record.images.length" class="flex flex-wrap gap-2">
             <button
               v-for="(image, index) in record.images"
@@ -55,16 +55,16 @@
             </button>
           </div>
           <Skeleton v-else-if="record.status === 'processing'" type="image" class="h-16 w-24 rounded-default" />
-          <p v-else class="text-sm text-lightInputPlaceholderText dark:text-darkInputPlaceholderText">{{ t('No source images') }}</p>
+          <p v-else class="text-sm text-text-faint">{{ t('No source images') }}</p>
         </div>
 
         <div
           v-for="field in meta.outputFields"
           :key="field"
-          class="flex flex-col gap-2 border-b border-lightFormBorder px-4 py-3 last:border-b-0 dark:border-darkFormBorder"
+          class="flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0"
         >
           <div class="flex items-center gap-2">
-            <span class="text-sm font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ fieldLabel(meta, field) }}</span>
+            <span class="text-sm font-medium text-text">{{ fieldLabel(meta, field) }}</span>
             <span v-if="!isFieldGenerating(record, meta, field)" :class="[BADGE_CLASSES, badgeClasses(field)]">{{ badgeLabel(field) }}</span>
             <span class="flex-1"></span>
             <Tooltip>
@@ -86,7 +86,7 @@
 
           <div class="grid grid-cols-1 items-start gap-2 @lg/detail:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @lg/detail:gap-3">
             <div class="flex min-w-0 flex-col gap-1">
-              <span class="text-xs text-lightInputIconColor dark:text-darkInputIconColor @lg/detail:hidden">{{ t('Current') }}</span>
+              <span class="text-xs text-text-muted @lg/detail:hidden">{{ t('Current') }}</span>
               <template v-if="fieldKind(meta, field) === 'image'">
                 <button
                   v-if="record.oldImagePreviews[field]"
@@ -95,7 +95,7 @@
                   :aria-label="t('Open current image')"
                   @click="emit('zoom', record.oldImagePreviews[field])"
                 >
-                  <img :src="record.oldImagePreviews[field]" alt="" class="aspect-[16/10] w-full object-cover" />
+                  <img :src="record.oldImagePreviews[field]" alt="" class="aspect-16/10 w-full object-cover" />
                 </button>
                 <div v-else :class="IMAGE_PLACEHOLDER_CLASSES">
                   <IconImageOff class="w-5 h-5" aria-hidden="true" />
@@ -104,19 +104,19 @@
               </template>
               <div
                 v-else
-                class="min-h-[2.125rem] max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-default bg-lightSecondaryDarken px-2.5 py-1.5 text-sm leading-5 text-lightInputIconColor dark:bg-darkSecondaryLighten dark:text-darkInputIconColor"
+                class="min-h-8.5 max-h-40 overflow-y-auto whitespace-pre-wrap wrap-break-word rounded-default bg-surface-hover px-2.5 py-1.5 text-sm leading-5 text-text-muted"
               >
-                <span v-if="isEmpty(record.oldData[field])" class="text-lightInputPlaceholderText dark:text-darkInputPlaceholderText">-</span>
+                <span v-if="isEmpty(record.oldData[field])" class="text-text-faint">-</span>
                 <template v-else>{{ displayValue(field, record.oldData[field]) }}</template>
               </div>
             </div>
 
-            <IconArrowRight class="mt-2.5 hidden w-4 h-4 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText @lg/detail:block" aria-hidden="true" />
+            <IconArrowRight class="mt-2.5 hidden w-4 h-4 text-text-faint @lg/detail:block" aria-hidden="true" />
 
             <div class="flex min-w-0 flex-col gap-1">
-              <span class="text-xs text-lightInputIconColor dark:text-darkInputIconColor @lg/detail:hidden">{{ t('Generated') }}</span>
+              <span class="text-xs text-text-muted @lg/detail:hidden">{{ t('Generated') }}</span>
               <template v-if="fieldKind(meta, field) === 'image'">
-                <Skeleton v-if="isFieldGenerating(record, meta, field)" type="image" class="aspect-[16/10] w-full rounded-lg" />
+                <Skeleton v-if="isFieldGenerating(record, meta, field)" type="image" class="aspect-16/10 w-full rounded-lg" />
                 <button
                   v-else-if="generatedImageUrl(record, meta, field)"
                   type="button"
@@ -124,7 +124,7 @@
                   :aria-label="t('Open generated image')"
                   @click="emit('zoom', generatedImageUrl(record, meta, field))"
                 >
-                  <img :src="generatedImageUrl(record, meta, field)" alt="" class="aspect-[16/10] w-full object-cover" />
+                  <img :src="generatedImageUrl(record, meta, field)" alt="" class="aspect-16/10 w-full object-cover" />
                 </button>
                 <div v-else :class="IMAGE_PLACEHOLDER_CLASSES">
                   <IconImageOff class="w-5 h-5" aria-hidden="true" />
@@ -135,7 +135,7 @@
                 v-else-if="isFieldGenerating(record, meta, field)"
                 type="input"
                 class="w-full"
-                :class="editorKind(field) === 'multiline' ? 'h-24' : 'h-[2.125rem]'"
+                :class="editorKind(field) === 'multiline' ? 'h-24' : 'h-8.5'"
               />
               <Select
                 v-else-if="editorKind(field) === 'enum'"
@@ -144,7 +144,7 @@
                 :options="enumOptions(field)"
                 teleportToTop
               />
-              <div v-else-if="editorKind(field) === 'boolean'" class="flex h-[2.125rem] items-center">
+              <div v-else-if="editorKind(field) === 'boolean'" class="flex h-8.5 items-center">
                 <Toggle v-model="record.data[field]" />
               </div>
               <Input v-else-if="editorKind(field) === 'number'" v-model="record.data[field]" type="number" fullWidth />
@@ -159,7 +159,7 @@
             </div>
           </div>
 
-          <p v-if="fieldError(record, meta, field)" class="flex items-start gap-1.5 text-xs text-lightDanger dark:text-darkDanger">
+          <p v-if="fieldError(record, meta, field)" class="flex items-start gap-1.5 text-xs text-danger">
             <IconCircleAlert class="mt-px w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {{ fieldError(record, meta, field) }}
           </p>
@@ -183,10 +183,10 @@ import {
 type EditorKind = 'enum' | 'boolean' | 'number' | 'line' | 'multiline';
 
 const NUMBER_TYPES = ['integer', 'decimal', 'float'];
-const KBD_CLASSES = 'rounded border border-lightFormBorder px-1 font-mono text-[11px] dark:border-darkFormBorder';
+const KBD_CLASSES = 'rounded-sm border border-border px-1 font-mono text-[11px]';
 const BADGE_CLASSES = 'inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium';
-const IMAGE_BUTTON_CLASSES = 'block overflow-hidden rounded-lg border border-lightFormBorder cursor-zoom-in hover:border-lightPrimary focus:outline-none focus-visible:ring-[3px] focus-visible:ring-lightFocusRing dark:border-darkFormBorder dark:hover:border-darkPrimary dark:focus-visible:ring-darkFocusRing transition-colors';
-const IMAGE_PLACEHOLDER_CLASSES = 'flex aspect-[16/10] w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-lightFormBorder bg-lightFormHeading text-xs text-lightInputPlaceholderText dark:border-darkFormBorder dark:bg-darkFormHeading dark:text-darkInputPlaceholderText';
+const IMAGE_BUTTON_CLASSES = 'block overflow-hidden rounded-lg border border-border cursor-zoom-in hover:border-primary focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring transition-colors';
+const IMAGE_PLACEHOLDER_CLASSES = 'flex aspect-16/10 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-surface-subtle text-xs text-text-faint';
 
 const props = defineProps<{
   record: RecordState,
@@ -259,11 +259,11 @@ function badgeLabel(field: string): string {
 
 function badgeClasses(field: string): string {
   if (fieldError(props.record, props.meta, field)) {
-    return 'border-lightDangerBorder bg-lightDangerSoft text-lightDanger dark:border-darkDangerBorder dark:bg-darkDangerSoft dark:text-darkDanger';
+    return 'border-danger-border bg-danger-soft text-danger';
   }
   return fieldChange(props.record, props.meta, field) === 'same'
-    ? 'border-transparent bg-lightSecondaryDarken text-lightInputIconColor dark:bg-darkSecondaryLighten dark:text-darkInputIconColor'
-    : 'border-lightPrimary/30 bg-lightPrimaryOpacity text-lightPrimary dark:border-darkPrimary/40 dark:bg-darkPrimaryOpacity dark:text-darkPrimary';
+    ? 'border-transparent bg-surface-hover text-text-muted'
+    : 'border-primary/30 bg-primary-soft text-primary dark:border-primary/40';
 }
 
 function regenerate(field: string) {

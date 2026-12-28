@@ -1,27 +1,27 @@
 <template>
   <div class="af-confirmation-panel flex flex-col gap-4">
     <section class="af-configure-prompts-card flex flex-col gap-1.5">
-      <h4 class="text-sm font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ t('Fields to generate') }}</h4>
-      <ul class="af-settings-panel overflow-hidden rounded-lg border border-lightFormBorder divide-y divide-lightFormBorder dark:border-darkFormBorder dark:divide-darkFormBorder">
+      <h4 class="text-sm font-medium text-text">{{ t('Fields to generate') }}</h4>
+      <ul class="af-settings-panel overflow-hidden rounded-lg border border-border divide-y divide-border">
         <li
           v-for="row in rows"
           :key="row.field"
-          :class="openFields.has(row.field) ? 'bg-lightFormHeading dark:bg-darkFormHeading' : 'bg-lightForm dark:bg-darkForm'"
+          :class="openFields.has(row.field) ? 'bg-surface-subtle' : 'bg-surface'"
         >
           <div class="flex items-center gap-3 px-3.5 py-2.5">
             <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ fieldLabel(meta, row.field) }}</p>
-              <p v-if="!openFields.has(row.field)" class="truncate text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+              <p class="text-sm font-medium text-text">{{ fieldLabel(meta, row.field) }}</p>
+              <p v-if="!openFields.has(row.field)" class="truncate text-xs text-text-muted">
                 {{ prompts[row.category][row.field] }}
               </p>
             </div>
             <span
               v-if="isUnsaved(row)"
-              class="inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-medium border-lightWarningBorder bg-lightWarningSoft text-lightWarning dark:border-darkWarningBorder dark:bg-darkWarningSoft dark:text-darkWarning"
+              class="inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-medium border-warning-border bg-warning-soft text-warning"
             >
               {{ t('Unsaved') }}
             </span>
-            <span class="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium bg-lightSecondaryDarken text-lightInputIconColor dark:bg-darkSecondaryLighten dark:text-darkInputIconColor">
+            <span class="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium bg-surface-hover text-text-muted">
               {{ kindLabels[CATEGORY_KIND[row.category]] }}
             </span>
             <Button
@@ -70,16 +70,16 @@
           </div>
         </li>
       </ul>
-      <p class="text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+      <p class="text-xs text-text-muted">
         {{ t('Saved prompts are kept in this browser, unsaved changes apply to this run only.') }}
       </p>
     </section>
 
-    <div class="af-overwrite-settings-card rounded-lg border border-lightFormBorder bg-lightForm px-3.5 py-3 dark:border-darkFormBorder dark:bg-darkForm">
+    <div class="af-overwrite-settings-card rounded-lg border border-border bg-surface px-3.5 py-3">
       <Toggle v-model="overwrite" class="w-full flex-row-reverse justify-between gap-3 [&>label]:ms-0">
         <span class="flex flex-col">
-          <span class="font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ t('Overwrite existing values') }}</span>
-          <span class="text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+          <span class="font-medium text-text">{{ t('Overwrite existing values') }}</span>
+          <span class="text-xs text-text-muted">
             {{ overwrite ? t('AI-generated data will replace existing values.') : t('AI fills only empty fields.') }}
           </span>
         </span>
@@ -88,7 +88,7 @@
 
     <div
       v-if="overwrite"
-      class="flex items-start gap-2.5 rounded-default border px-3 py-2.5 text-sm border-lightWarningBorder bg-lightWarningSoft text-lightWarning dark:border-darkWarningBorder dark:bg-darkWarningSoft dark:text-darkWarning"
+      class="flex items-start gap-2.5 rounded-default border px-3 py-2.5 text-sm border-warning-border bg-warning-soft text-warning"
     >
       <IconTriangleAlert class="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />
       <p>{{ t('Existing values will be replaced when you save.') }}</p>

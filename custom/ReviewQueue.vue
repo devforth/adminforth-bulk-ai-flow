@@ -1,13 +1,13 @@
 <template>
   <div class="af-review-queue @container/review flex flex-col gap-3">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div class="flex min-w-[16rem] flex-1 items-center gap-3">
-        <IconPause v-if="isPaused" class="w-4 h-4 shrink-0 text-lightWarning dark:text-darkWarning" aria-hidden="true" />
+      <div class="flex min-w-64 flex-1 items-center gap-3">
+        <IconPause v-if="isPaused" class="w-4 h-4 shrink-0 text-warning" aria-hidden="true" />
         <Spinner v-else-if="isProcessing" class="w-4 h-4 shrink-0" />
-        <IconCircleCheck v-else-if="processed === total" class="w-4 h-4 shrink-0 text-lightSuccess dark:text-darkSuccess" aria-hidden="true" />
-        <IconClock v-else class="w-4 h-4 shrink-0 text-lightInputIconColor dark:text-darkInputIconColor" aria-hidden="true" />
-        <span class="shrink-0 text-sm tabular-nums text-lightDialogHeaderText dark:text-darkDialogHeaderText" aria-live="polite">
-          <span v-if="isPaused" class="font-medium text-lightWarning dark:text-darkWarning">{{ t('Paused') }} ·</span>
+        <IconCircleCheck v-else-if="processed === total" class="w-4 h-4 shrink-0 text-success" aria-hidden="true" />
+        <IconClock v-else class="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
+        <span class="shrink-0 text-sm tabular-nums text-text" aria-live="polite">
+          <span v-if="isPaused" class="font-medium text-warning">{{ t('Paused') }} ·</span>
           {{ t('{processed} of {total} records processed', { processed, total }) }}
         </span>
         <ProgressBar
@@ -42,16 +42,16 @@
       </ButtonGroup>
     </div>
 
-    <div class="grid h-[min(44rem,calc(100dvh-16rem))] min-h-[20rem] grid-cols-1 overflow-hidden rounded-lg border border-lightFormBorder bg-lightForm dark:border-darkFormBorder dark:bg-darkForm @3xl/review:grid-cols-[18rem_minmax(0,1fr)]">
-      <div class="af-review-list hidden min-h-0 flex-col border-e border-lightFormBorder bg-lightFormHeading dark:border-darkFormBorder dark:bg-darkFormHeading @3xl/review:flex">
+    <div class="grid h-[min(44rem,calc(100dvh-16rem))] min-h-80 grid-cols-1 overflow-hidden rounded-lg border border-border bg-surface @3xl/review:grid-cols-[18rem_minmax(0,1fr)]">
+      <div class="af-review-list hidden min-h-0 flex-col border-e border-border bg-surface-subtle @3xl/review:flex">
         <ul class="min-h-0 flex-1 overflow-y-auto" :aria-label="t('Records')">
           <li
             v-for="record in pageRecords"
             :key="record.id"
-            class="flex items-center gap-2.5 border-b border-s-2 border-b-lightFormBorder ps-2.5 dark:border-b-darkFormBorder"
+            class="flex items-center gap-2.5 border-b border-s-2 border-b-border ps-2.5"
             :class="record === selectedRecord
-              ? 'border-s-lightPrimary bg-lightPrimaryOpacity dark:border-s-darkPrimary dark:bg-darkPrimaryOpacity'
-              : 'border-s-transparent hover:bg-lightListTableRowHover dark:hover:bg-darkListTableRowHover'"
+              ? 'border-s-primary bg-primary-soft'
+              : 'border-s-transparent hover:bg-surface-subtle'"
           >
             <Checkbox v-model="record.isChecked" class="[&>label]:ms-0">
               <span class="sr-only">{{ t('Save {record}', { record: recordLabel(record) }) }}</span>
@@ -59,38 +59,38 @@
             <button
               :ref="(el) => setRowButton(record, el as HTMLButtonElement | null)"
               type="button"
-              class="flex min-w-0 flex-1 items-center gap-2.5 py-2 pe-3 text-start focus:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-lightFocusRing dark:focus-visible:ring-darkFocusRing"
+              class="flex min-w-0 flex-1 items-center gap-2.5 py-2 pe-3 text-start focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
               :aria-current="record === selectedRecord || undefined"
               @click="selectAt(filteredRecords.indexOf(record))"
               @keydown="onRowKeydown($event, record)"
             >
               <span
                 v-if="hasImages"
-                class="flex h-8 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-lightSecondaryDarken dark:bg-darkSecondaryLighten"
+                class="flex h-8 w-11 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-hover"
                 :class="!record.isChecked && 'opacity-50'"
               >
                 <img v-if="thumbnail(record)" :src="thumbnail(record)" alt="" loading="lazy" class="h-full w-full object-cover" />
-                <IconImage v-else class="w-4 h-4 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText" aria-hidden="true" />
+                <IconImage v-else class="w-4 h-4 text-text-faint" aria-hidden="true" />
               </span>
               <span class="min-w-0 flex-1" :class="!record.isChecked && 'opacity-50'">
-                <span class="block truncate text-sm font-medium text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ recordLabel(record) }}</span>
+                <span class="block truncate text-sm font-medium text-text">{{ recordLabel(record) }}</span>
                 <span
                   class="block truncate text-xs"
-                  :class="record.status === 'failed' ? 'text-lightDanger dark:text-darkDanger' : 'text-lightInputIconColor dark:text-darkInputIconColor'"
+                  :class="record.status === 'failed' ? 'text-danger' : 'text-text-muted'"
                 >
                   {{ recordSummary(record) }}
                 </span>
               </span>
               <Spinner v-if="record.status === 'processing'" class="w-4 h-4 shrink-0" />
-              <IconClock v-else-if="record.status === 'pending'" class="w-4 h-4 shrink-0 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText" aria-hidden="true" />
-              <IconCircleAlert v-else-if="record.status === 'failed'" class="w-4 h-4 shrink-0 text-lightDanger dark:text-darkDanger" aria-hidden="true" />
-              <IconCircleCheck v-else class="w-4 h-4 shrink-0 text-lightSuccess dark:text-darkSuccess" aria-hidden="true" />
+              <IconClock v-else-if="record.status === 'pending'" class="w-4 h-4 shrink-0 text-text-faint" aria-hidden="true" />
+              <IconCircleAlert v-else-if="record.status === 'failed'" class="w-4 h-4 shrink-0 text-danger" aria-hidden="true" />
+              <IconCircleCheck v-else class="w-4 h-4 shrink-0 text-success" aria-hidden="true" />
             </button>
           </li>
         </ul>
         <div
           v-if="filteredRecords.length > pageSize"
-          class="af-pagination-container flex items-center justify-between gap-2 border-t border-lightFormBorder px-3 py-1.5 text-xs text-lightInputIconColor dark:border-darkFormBorder dark:text-darkInputIconColor"
+          class="af-pagination-container flex items-center justify-between gap-2 border-t border-border px-3 py-1.5 text-xs text-text-muted"
         >
           <span class="tabular-nums">
             {{ t('{from}–{to} of {total}', { from: pageStart + 1, to: pageStart + pageRecords.length, total: filteredRecords.length }) }}
@@ -121,8 +121,8 @@
         @zoom="(url) => emit('zoom', url)"
       />
       <div v-else class="flex flex-col items-center justify-center gap-2 p-6 text-center @3xl/review:col-start-2">
-        <IconListFilter class="w-6 h-6 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText" aria-hidden="true" />
-        <p class="text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ t('No records match this filter.') }}</p>
+        <IconListFilter class="w-6 h-6 text-text-faint" aria-hidden="true" />
+        <p class="text-sm text-text-muted">{{ t('No records match this filter.') }}</p>
       </div>
     </div>
   </div>

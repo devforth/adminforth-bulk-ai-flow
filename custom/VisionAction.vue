@@ -1,6 +1,6 @@
 <template>
   <span class="flex items-center gap-2">
-    <IconSparkles class="w-4 h-4 shrink-0 text-lightInputIconColor dark:text-darkInputIconColor" aria-hidden="true" />
+    <IconSparkles class="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
     <span class="truncate">{{ props.meta.actionName }}</span>
   </span>
   <Dialog
@@ -38,18 +38,18 @@
           @stop="cancelGeneration"
           @resume="resumeGeneration"
         />
-        <p class="flex items-start gap-2 text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+        <p class="flex items-start gap-2 text-xs text-text-muted">
           <IconInfo class="mt-px w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           {{ t('Only checked records are saved. You can edit or regenerate values before saving.') }}
         </p>
       </template>
-      <Skeleton v-else-if="isFetchingRecords" type="input" class="h-[20rem] w-full rounded-lg" />
-      <div v-else class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-lightFormBorder px-6 py-10 text-center dark:border-darkFormBorder">
-        <IconInbox class="w-6 h-6 text-lightInputPlaceholderText dark:text-darkInputPlaceholderText" aria-hidden="true" />
-        <p class="text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ t('No data to save. Feel free to click "Cancel"') }}</p>
+      <Skeleton v-else-if="isFetchingRecords" type="input" class="h-80 w-full rounded-lg" />
+      <div v-else class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center">
+        <IconInbox class="w-6 h-6 text-text-faint" aria-hidden="true" />
+        <p class="text-sm text-text-muted">{{ t('No data to save. Feel free to click "Cancel"') }}</p>
       </div>
 
-      <p v-if="isError" class="af-error-message flex items-start gap-1.5 text-sm text-lightDanger dark:text-darkDanger">
+      <p v-if="isError" class="af-error-message flex items-start gap-1.5 text-sm text-danger">
         <IconCircleAlert class="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />
         {{ errorMessage }}
       </p>

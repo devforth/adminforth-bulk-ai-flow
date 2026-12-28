@@ -42,7 +42,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "adminforth": "^4.25.0"
+    "adminforth": "^5.0.0"
   },
   "release": {
     "plugins": [
