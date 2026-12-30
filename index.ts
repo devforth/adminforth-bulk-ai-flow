@@ -53,7 +53,7 @@ const getFilteredIdsBodySchema = z.object({
   filters: z.any(),
 }).passthrough();
 
-type AccessChwwwwweckContext = {
+type AccessCheckContext = {
   adminUser: AdminUser;
   resource: AdminForthResource;
   meta: any;
