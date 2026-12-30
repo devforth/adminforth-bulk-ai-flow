@@ -46,14 +46,14 @@ const jobStatusBodySchema = z.object({
 }).strict();
 
 const updateRateLimitsBodySchema = z.object({
-  actionType: z.string().nullish(),
+  actionType: z.enum(['generate_images', 'analyze', 'analyze_no_images']),
 }).strict();
 
 const getFilteredIdsBodySchema = z.object({
   filters: z.any(),
 }).passthrough();
 
-type AccessCheckContext = {
+type AccessChwwwwweckContext = {
   adminUser: AdminUser;
   resource: AdminForthResource;
   meta: any;
@@ -68,6 +68,8 @@ async function resolveBoolOrFn(val: any, ctx: AccessCheckContext): Promise<boole
   return !!val;
 }
 
+/** Every job of a run prolongs its session, so this only has to outlast a pause of the run. */
+const SESSION_TTL_MS = 3_600_000;
 const STUB_MODE = false;
 const jobs = new Map(); 
 /** An older core or MongoDB connector rounds or refuses such text, and ClickHouse shows it rounded, so there it stays a number. */
@@ -89,7 +91,8 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
   totalCalls: number;
   totalDuration: number;
   rateLimiters: Record<string, RateLimiter> = {};
-  sessionIds: Set<string> = new Set();
+  /** One session is one run of one action type which passed `rateLimits`, all jobs of the run share it. */
+  sessions: Map<string, { actionType: string, timer: NodeJS.Timeout }> = new Map();
   outputImagesPluginInstanceIds: Record<string, string> = {};
 
   constructor(options: PluginOptions) {
@@ -99,9 +102,6 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     // for calculating average time
     this.totalCalls = 0;
     this.totalDuration = 0;
-
-    // for rate limiting
-    this.sessionIds = new Set();
   }
 
   /**
@@ -1195,16 +1195,22 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           return { ok: false, error: "You are not allowed to run AI generation" };
         }
         if (this.options.rateLimits) {
-          if (sessionIds && sessionIds.length > 0) {
-            for (const sessionId of sessionIds) {
-              if (!this.sessionIds.has(sessionId)) {
-                return { ok: false, error: "Invalid session id" };
-              }
-              this.sessionIds.delete(sessionId);
-            }
-          } else {
+          if (!sessionIds?.length) {
             return { ok: false, error: "Missing session ids" };
           }
+          let limitedAction = actionType;
+          if (actionType === 'regenerate_cell') {
+            limitedAction = data.action;
+          } else if (actionType === 'regenerate_images') {
+            limitedAction = 'generate_images';
+          }
+          const session = sessionIds
+            .map((sessionId) => this.sessions.get(sessionId))
+            .find((session) => session && session.actionType === limitedAction);
+          if (!session) {
+            return { ok: false, error: "Invalid session id" };
+          }
+          session.timer.refresh();
         }
         if (!actionType) {
           return { ok: false, error: "Missing action type" };
@@ -1306,8 +1312,6 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
       handler: async ({ body, adminUser, headers, response }) => {
         const data = body as z.infer<typeof updateRateLimitsBodySchema>;
         const actionType = data.actionType;
-        const sessionId = randomUUID();
-        this.sessionIds.add(sessionId);
         if (actionType === 'analyze' && this.options.rateLimits?.fillFieldsFromImages) {
           if (await this.checkRateLimit("fillFieldsFromImages" ,this.options.rateLimits.fillFieldsFromImages, headers)) {
             return {ok: false, error: "Rate limit exceeded for image analyze" };
@@ -1323,7 +1327,9 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
             return {ok: false, error: "Rate limit exceeded for image generation" };
           }
         }
-        setTimeout(() => this.sessionIds.delete(sessionId), 300_000);
+        const sessionId = randomUUID();
+        const timer = setTimeout(() => this.sessions.delete(sessionId), SESSION_TTL_MS);
+        this.sessions.set(sessionId, { actionType, timer });
         return { ok: true, sessionId };
       }
     });
