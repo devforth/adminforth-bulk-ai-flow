@@ -139,10 +139,12 @@
               />
               <Select
                 v-else-if="editorKind(field) === 'enum'"
-                v-model="record.data[field]"
+                :modelValue="columnEnum(field).isArray ? [record.data[field] ?? []].flat() : record.data[field]"
                 class="w-full"
                 :options="enumOptions(field)"
+                :multiple="columnEnum(field).isArray"
                 teleportToTop
+                @update:modelValue="(value) => record.data[field] = value"
               />
               <div v-else-if="editorKind(field) === 'boolean'" class="flex h-[2.125rem] items-center">
                 <Toggle v-model="record.data[field]" />
@@ -227,8 +229,15 @@ function editorKind(field: string): EditorKind {
   return type === 'string' ? 'line' : 'multiline';
 }
 
+// values which are not in the enum, e.g. removed from it later, are options too, or the select shows them as empty
 function enumOptions(field: string) {
-  return columnEnum(field).enum.map((item: any) => ({ label: item.label, value: item.value }));
+  const options = columnEnum(field).enum.map((item: any) => ({ label: item.label, value: item.value }));
+  for (const value of [props.record.oldData[field], props.record.data[field]].flat()) {
+    if (!isEmpty(value) && !options.some((option: any) => option.value === value)) {
+      options.push({ label: displayValue(field, value), value });
+    }
+  }
+  return options;
 }
 
 function isEmpty(value: any) {
@@ -236,6 +245,9 @@ function isEmpty(value: any) {
 }
 
 function displayValue(field: string, value: any): string {
+  if (Array.isArray(value) && columnEnum(field)) {
+    return value.map((item) => displayValue(field, item)).join(', ') || '-';
+  }
   const option = columnEnum(field)?.enum.find((item: any) => item.value === value);
   if (option) {
     return option.label;

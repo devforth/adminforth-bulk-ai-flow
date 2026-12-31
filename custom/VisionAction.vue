@@ -79,7 +79,6 @@ const RETRY_IN_RE = /Please retry in [\d.]+s\.?/g;
 const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 
 const coreStore = useCoreStore();
-const filtersStore = useFiltersStore();
 
 const { t } = useI18n();
 const props = defineProps<{
@@ -89,7 +88,11 @@ const props = defineProps<{
   adminUser: AdminUser,
   updateList: () => any,
   clearCheckboxes?: () => any,
+  // an inline list passes its own filters, and the ones that limit it to the parent record
+  filtersStore?: ReturnType<typeof useFiltersStore>,
+  baseFilters?: any[],
 }>();
+const filtersStore = props.filtersStore ?? useFiltersStore();
 
 type Prompts = Record<PromptCategory, Record<string, string>>;
 
@@ -183,7 +186,7 @@ const generationModeButtons = computed(() => [
       disabled: isLoading.value || checkedCount.value < 1 || isFetchingRecords.value || isProcessingAny.value || isGenerationPaused.value,
       loader: isLoading.value,
     },
-    onclick: async (dialog) => { await saveData(); closeDialog(); dialog.hide(false); },
+    onclick: async () => { await saveData(); },
   },
 ]);
 
@@ -247,7 +250,7 @@ const handleBeforeCancel = async () => {
 
 async function getListOfIds() {
   if ( props.meta.recordSelector === 'filtered' ) {
-    const filters = filtersStore.getFilters(props.resource.resourceId);
+    const filters = [...(props.baseFilters ?? []), ...filtersStore.getFilters()];
     let res;
     try {
       res = await callAdminForthApi({
@@ -757,24 +760,14 @@ function initializeRecordData(record: RecordState, oldRecord: Record<string, any
   const newData: Record<string, any> = {};
   const newOldData: Record<string, any> = {};
   for (const key of props.meta.outputFields) {
-    const normalizedValue = normalizeEnumValue(key, oldRecord[key] ?? null);
-    newData[key] = normalizedValue;
-    newOldData[key] = normalizedValue;
+    newData[key] = oldRecord[key] ?? null;
+    newOldData[key] = oldRecord[key] ?? null;
   }
   newData[primaryKey] = oldRecord[primaryKey] ?? record.id;
   newOldData[primaryKey] = oldRecord[primaryKey] ?? record.id;
   newOldData._label = oldRecord._label;
   record.data = newData;
   record.oldData = newOldData;
-}
-
-function normalizeEnumValue(key: string, value: any) {
-  const colEnum = props.meta.columnEnums?.find(c => c.name === key);
-  if (!colEnum) {
-    return value;
-  }
-  const match = colEnum.enum.find(item => item.value === value);
-  return match ? value : null;
 }
 
 async function fetchImages(record: RecordState, recordId: string) {
@@ -829,15 +822,13 @@ async function convertImages(fieldName, img) {
     }
     const byteArray = new Uint8Array(byteNumbers);
     imgBlob = new Blob([byteArray], { type: mimeType });
-  } else if (typeof img === 'string') {
-    imgBlob = await fetch(
-      `/adminapi/v1/plugin/${props.meta.outputImagesPluginInstanceIds[fieldName]}/cors-proxy?url=${encodeURIComponent(img)}`
-    ).then(res => { return res.blob() });
   }
   return imgBlob;
 }
 
+// returns the records whose generated image was not uploaded
 async function uploadImagesForRecords(reqData: Record<string, any>[], checkedRecords: RecordState[]) {
+  const failedRecords = new Set<RecordState>();
   const imagesToUpload = [];
   for (let index = 0; index < reqData.length; index++) {
     const item = reqData[index];
@@ -861,24 +852,38 @@ async function uploadImagesForRecords(reqData: Record<string, any>[], checkedRec
         }
         const p = uploadImage(value, record.id, key).then(result => {
           reqData[index][key] = result;
+          if (!result) {
+            failedRecords.add(record);
+          }
         });
         imagesToUpload.push(p);
       }
     }
   }
   await Promise.all(imagesToUpload);
+  return failedRecords;
+}
+
+function removeSavedRecords(savedIds: string[]) {
+  recordIds.value = recordIds.value.filter(id => !savedIds.includes(String(id)));
+  for (const id of savedIds) {
+    recordsById.delete(id);
+    completedRecordIds.value.delete(id);
+  }
 }
 
 async function saveData() {
   const errorText = 'Failed to save some records. Not all data may be saved'
+  let isSaved = false;
   try {
     isLoading.value = true;
+    isError.value = false;
     const [reqData, checkedRecords] = await prepareDataForRecords(recordsList.value.filter(record => record.isChecked));
     if (checkedRecords.length < 1) {
       adminforth.alert({ message: t('No items selected'), variant: 'warning' });
       return;
     }
-    await uploadImagesForRecords(reqData, checkedRecords);
+    const failedUploads = await uploadImagesForRecords(reqData, checkedRecords);
     const limit = pLimit(props.meta.concurrencyLimit || 10);
     const saveTasks = checkedRecords.map((record, index) =>
       limit(async () => {
@@ -894,9 +899,12 @@ async function saveData() {
     );
 
     const saveResults = await Promise.all(saveTasks);
-    const failedResult = saveResults.find(res => res?.ok === false || res?.error);
+    const savedIds = checkedRecords
+      .filter((record, index) => saveResults[index]?.ok && !failedUploads.has(record))
+      .map(record => String(record.id));
+    isSaved = savedIds.length === checkedRecords.length;
 
-     if (failedResult && failedResult.ok === false) {
+    if (!isSaved) {
       saveResults.filter(res => res?.ok === false).forEach(res => {
         adminforth.alert({
           message: res.error || t(errorText),
@@ -907,21 +915,21 @@ async function saveData() {
       });
       isError.value = true;
       errorMessage.value = t(errorText);
-    } else if ( failedResult ) {
-      console.error('Error saving data:', failedResult);
-      isError.value = true;
-      errorMessage.value = t(errorText);
+      // the generated values which were not saved stay in the dialog
+      removeSavedRecords(savedIds);
     }
   } catch (error) {
     console.error('Error saving data:', error);
     isError.value = true;
     errorMessage.value = t(errorText);
   } finally {
-    confirmDialog.value.close();
+    if (isSaved) {
+      closeDialog();
+      confirmDialog.value.close();
+      props.clearCheckboxes?.();
+    }
     props.updateList();
-    props.clearCheckboxes?.();
     isLoading.value = false;
-    window.removeEventListener('beforeunload', beforeUnloadHandler);
   }
 }
 async function uploadImage(imgBlob, id, fieldName) {
@@ -1151,8 +1159,9 @@ async function saveCurrentGenerated() {
   }
   try {
     isSavingCurrent.value = true;
+    isError.value = false;
     const [reqData, checkedRecords] = await prepareDataForRecords(recordsToSave);
-    await uploadImagesForRecords(reqData, checkedRecords);
+    const failedUploads = await uploadImagesForRecords(reqData, checkedRecords);
 
     const limit = pLimit(props.meta.concurrencyLimit || 10);
     const saveTasks = checkedRecords.map((record, index) =>
@@ -1165,18 +1174,18 @@ async function saveCurrentGenerated() {
             fields: [reqData[index]],
           },
         });
-        return { recordId: String(record.id), res };
+        return { recordId: String(record.id), res, isSaved: res?.ok && !failedUploads.has(record) };
       })
     );
 
     const saveResults = await Promise.all(saveTasks);
-    const failedResults = saveResults.filter(item => item.res?.ok === false || item.res?.error);
+    const failedResults = saveResults.filter(item => !item.isSaved);
     const savedIds = saveResults
-      .filter(item => item.res?.ok !== false && !item.res?.error)
+      .filter(item => item.isSaved)
       .map(item => item.recordId);
 
     if (failedResults.length > 0) {
-      failedResults.forEach(item => {
+      failedResults.filter(item => item.res?.ok === false).forEach(item => {
         adminforth.alert({
           message: item.res?.error || t(errorText),
           variant: 'danger',
@@ -1188,11 +1197,7 @@ async function saveCurrentGenerated() {
     }
 
     if (savedIds.length > 0) {
-      recordIds.value = recordIds.value.filter(id => !savedIds.includes(String(id)));
-      for (const id of savedIds) {
-        recordsById.delete(id);
-        completedRecordIds.value.delete(id);
-      }
+      removeSavedRecords(savedIds);
       adminforth.alert({
         message: t('Successfully saved generated data for {count} records', { count: savedIds.length }),
         variant: 'success',

@@ -1,4 +1,4 @@
-import { AdminForthPlugin, Filters, ActionCheckSource, interpretResource } from "adminforth";
+import { AdminForthPlugin, ActionCheckSource, encodeRecordId, interpretResource, primaryKeyColumnNames } from "adminforth";
 import type { IAdminForth, IHttpServer, AdminForthPageInjectionDeclarationFull, AdminForthResource, AdminUser, HttpExtra, AdminForthDataTypes, AdminForthResourceColumn } from "adminforth";
 import { suggestIfTypo } from "adminforth";
 import type { PluginOptions, AdapterForRecord, AdapterResolver } from './types.js';
@@ -70,6 +70,7 @@ async function resolveBoolOrFn(val: any, ctx: AccessCheckContext): Promise<boole
 
 /** Every job of a run prolongs its session, so this only has to outlast a pause of the run. */
 const SESSION_TTL_MS = 3_600_000;
+const MAX_GENERATED_IMAGE_BYTES = 50 * 1024 * 1024;
 const STUB_MODE = false;
 const jobs = new Map(); 
 /** An older core or MongoDB connector rounds or refuses such text, and ClickHouse shows it rounded, so there it stays a number. */
@@ -206,6 +207,31 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
 
   private resolveImageGenerationAdapter(fieldName: string, record: any, adminUser: AdminUser) {
     return this.resolveAdapter((this.getImageFieldOptions(fieldName).adapter ?? this.options.imageGenerationAdapter)!, record, adminUser);
+  }
+
+  /**
+   * The browser may not read an image from the site of the AI provider, so a generated image
+   * which came as a link is loaded here and goes to the dialog as a data: URL.
+   */
+  private async toDataUrl(imageUrl: string): Promise<string> {
+    if (!imageUrl?.startsWith('http')) {
+      return imageUrl;
+    }
+    const response = await fetch(imageUrl, { signal: AbortSignal.timeout(60_000) });
+    const contentType = response.headers.get('content-type')?.split(';')[0];
+    if (!response.ok || !contentType?.startsWith('image/')) {
+      throw new Error(`Failed to load the generated image: status ${response.status}, type ${contentType}`);
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of response.body!) {
+      size += chunk.length;
+      if (size > MAX_GENERATED_IMAGE_BYTES) {
+        throw new Error('Failed to load the generated image: it is too large');
+      }
+      chunks.push(chunk);
+    }
+    return `data:${contentType};base64,${Buffer.concat(chunks).toString('base64')}`;
   }
 
   private getAttachmentFiles(record: any) {
@@ -392,6 +418,9 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     }
     const fieldTasks = Object.keys(this.options?.generateImages || {}).map(async (key) => {
       if ( record[key] && filterFilledFields ) {
+        if (!(await this.stripBackendOnlyColumns(record, ctx))[key]) {
+          return { key };
+        }
         const plugin = this.adminforth.activatedPlugins.find(p => 
           p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
           p.pluginOptions.pathColumnName === key
@@ -444,7 +473,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
               isError = true;
               return { key, images: [] };
             }
-            images = resp.imageURLs![0];
+            images = await this.toDataUrl(resp.imageURLs![0]);
           }
         return { key, images };
       }
@@ -521,7 +550,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           isError = true;
           return [];
         }
-        return resp.imageURLs![0]
+        return await this.toDataUrl(resp.imageURLs![0]);
       })
     );
 
@@ -634,6 +663,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           columnEnums.push({
             name: key,
             enum: column.enum,
+            isArray: column.isArray?.enabled === true,
           });
         }
       }
@@ -647,6 +677,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           columnEnums.push({
             name: key,
             enum: column.enum,
+            isArray: column.isArray?.enabled === true,
           });
         }
       }
@@ -923,8 +954,9 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     };
 
     const resource = this.adminforth.resource(this.resourceConfig.resourceId);
-    const filter = Filters.EQ(this.primaryKeyColumn.name, recordId);
+    let filter;
     try {
+      filter = this.adminforth.connectors[this.resourceConfig.dataSource].getPrimaryKeyFilters!(this.resourceConfig, recordId);
       if (!await resource.asUser(adminUser, { meta, extra }).get(filter)) {
         return { error: 'Record not found', ctx };
       }
@@ -1008,10 +1040,11 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         if (error) {
           return { ok: false, error };
         }
+        const scopedRecord = await this.scopeRecordForFrontend(record, ctx);
         return {
           ok: true,
-          record: await this.scopeRecordForFrontend(record, ctx),
-          imagePreviews: await this.imagePreviewUrls(record),
+          record: scopedRecord,
+          imagePreviews: await this.imagePreviewUrls(scopedRecord),
         };
       }
     });
@@ -1091,6 +1124,12 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           // the stored images of the generated image columns are tagged for cleanup by the
           // edit.afterSave hook of the Upload plugin, once the update has been saved
 
+          // the AI can answer with one value for a list column with options
+          for (const { name, isArray, enum: options } of this.resourceConfig.columns) {
+            if (isArray?.enabled && options && recordFields[name] != null && recordFields[name] !== '') {
+              recordFields[name] = [recordFields[name]].flat();
+            }
+          }
           // Convert decimal fields to numbers
           if (decimalFieldsArray.length > 0) {
             for (const fieldName of decimalFieldsArray) {
@@ -1349,11 +1388,11 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
               meta: { requestBody: body },
               extra: { body, query, headers, cookies, requestUrl, response },
             })
-            .list(body.filters ?? [], undefined, undefined, [], [this.primaryKeyColumn.name]);
+            .list(body.filters ?? [], undefined, undefined, [], primaryKeyColumnNames(this.resourceConfig));
         } catch (e) {
           return { ok: false, error: (e as Error).message };
         }
-        return { ok: true, recordIds: records.map((record) => record[this.primaryKeyColumn.name]) };
+        return { ok: true, recordIds: records.map((record) => encodeRecordId(this.resourceConfig, record)) };
       }
     });
   }
