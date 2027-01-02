@@ -15,13 +15,13 @@ This also supports vision tasks so you can ask it to e.g. detect dominant color 
 To install the plugin:
 
 ```bash
-pnpm add @adminforth/bulk-ai-flow --save
+pnpm add @adminforth/bulk-ai-flow
 ```
 
 You'll also need an image vision adapter:
 
 ```bash
-pnpm add @adminforth/image-vision-adapter-openai --save
+pnpm add @adminforth/image-vision-adapter-openai
 ```
 
 
@@ -240,6 +240,8 @@ new BulkAiFlowPlugin({
   },
 }),
 ```
+
+The answer for one record can have up to 1000 tokens. Raise `fillPlainFieldsMaxTokens` when you fill long texts or many fields.
 
 ## Image-to-Text Analysis (Vision)
 Analyze images and extract information to fill text, number, enum, or boolean fields.
@@ -504,6 +506,8 @@ If you are processing large sets of data, you might want to limit the number of 
 ```
 
 And there won't be more than 5 parallel requests being handled.
+
+`refreshRates` sets how often the dialog asks for the result of a job, in milliseconds: `{ fillFieldsFromImages: 2000, fillPlainFields: 1000, generateImages: 5000, regenerateImages: 5000 }` is the default.
 
 ## Controlling page size in the generation dialog
 

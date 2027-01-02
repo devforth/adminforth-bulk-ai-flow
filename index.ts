@@ -86,6 +86,11 @@ function keepsLongIntegers(connector: any, column: AdminForthResourceColumn): bo
   }
 }
 
+/** Adapters return a text, an adapter of an app can return the error object of its provider. */
+function errorText(error: unknown): string {
+  return typeof error === 'string' ? error : JSON.stringify(error);
+}
+
 export default class  BulkAiFlowPlugin extends AdminForthPlugin {
   options: PluginOptions;
   primaryKeyColumn!: AdminForthResourceColumn;
@@ -153,7 +158,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     const newCompiledOutputFields: Record<string, string> = {};
     for (const [key, value] of Object.entries(record)) {
       if (compiledOutputFields[key]) {
-        if (value !== null && value !== undefined && value !== '') {
+        if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
           continue;
         }
         newCompiledOutputFields[key] = compiledOutputFields[key];
@@ -238,18 +243,24 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     return this.options.attachFiles!({ record });
   }
 
+  private arrayFieldsRule(fieldNames: string[]): string {
+    const arrayFields = fieldNames.filter((name) =>
+      this.resourceConfig.columns.find((c) => c.name.toLowerCase() === name.toLowerCase())?.isArray?.enabled);
+    return arrayFields.length ? ` Return a JSON array of values, also for a single value, in these fields: ${arrayFields.join(', ')}.` : '';
+  }
+
   private getPromptForImageAnalysis(compiledOutputFields: Record<string, string>) {
     const prompt = `Analyze the following image(s) and return a single JSON in format like: {'param1': 'value1', 'param2': 'value2'}. 
       Do NOT return array of objects. Do NOT include any Markdown, code blocks, explanations, or extra text. Only return valid JSON. 
       Only return valid JSON. Do NOT wrap in \`\`\` or \`\`\`json. Do not add any extra text. Do not return prompt in response 
-      Each object must contain the following fields: ${JSON.stringify(compiledOutputFields)} Use the exact field names. If it's number field - return only number.
+      Each object must contain the following fields: ${JSON.stringify(compiledOutputFields)} Use the exact field names. If it's number field - return only number.${this.arrayFieldsRule(Object.keys(compiledOutputFields))}
       Image URLs:`;
     return prompt;
   }
 
   private getPromptForPlainFields(compiledOutputFields: Record<string, string>){
     const prompt = `Generate the values of fields in object by using next prompts (key is field name, value is prompt): 
-      ${JSON.stringify(compiledOutputFields)} In output object use the same field names (keys) as in input.
+      ${JSON.stringify(compiledOutputFields)} In output object use the same field names (keys) as in input.${this.arrayFieldsRule(Object.keys(compiledOutputFields))}
       Return a single valid passable JSON object in format like: {"meta_title": "generated_value"}.
       Do NOT include any Markdown, code blocks, explanations, or extra text. Only return valid JSON. 
       Do NOT wrap in \`\`\` or \`\`\`json. Do not add any extra text. Do not return prompt in response`;
@@ -310,8 +321,8 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
       if (!isError) {
         const { response: textOutput, error } = chatResponse;
         if (error) {
-          jobs.set(jobId, { status: 'failed', error: `ERROR: ${error}` });
-          return { ok: false, error: `ERROR: ${error}` };
+          jobs.set(jobId, { status: 'failed', error: errorText(error) });
+          return { ok: false, error: errorText(error) };
         }
 
         //parse response and update record
@@ -372,8 +383,8 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         // resp = (chatResponse as any).response;
         if (topLevelError || resp?.error) {
           isError = true;
-          jobs.set(jobId, { status: 'failed', error: `ERROR: ${JSON.stringify(topLevelError)}` });
-          return { ok: false, error: `ERROR: ${JSON.stringify(topLevelError)}` };
+          jobs.set(jobId, { status: 'failed', error: errorText(topLevelError) });
+          return { ok: false, error: errorText(topLevelError) };
         }
         resp = chatResponse
       } catch (e) {
@@ -423,7 +434,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         }
         const plugin = this.adminforth.activatedPlugins.find(p => 
           p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
-          p.pluginOptions.pathColumnName === key
+          p.pluginOptions?.pathColumnName === key
         );
         const image_url = await plugin!.pluginOptions.storageAdapter.getDownloadUrl(record[key]);
         return { 
@@ -465,7 +476,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
               )
               if (resp.error) {
                 isError = true;
-                jobs.set(jobId, { status: 'failed', error: `AI provider refused to generate image: ${JSON.stringify(resp.error)}` });
+                jobs.set(jobId, { status: 'failed', error: `AI provider refused to generate image: ${errorText(resp.error)}` });
                 return { key, images: [] };
               }
             } catch (e) {
@@ -542,7 +553,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
           )
           if (resp.error) {
             isError = true;
-            jobs.set(jobId, { status: 'failed', error: `AI provider refused to generate image: ${JSON.stringify(resp.error)}` });
+            jobs.set(jobId, { status: 'failed', error: `AI provider refused to generate image: ${errorText(resp.error)}` });
             return [];
           }
         } catch (e) {
@@ -603,7 +614,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
         }
         const { response: textOutput, error } = visionAdapterResponse;
         if (error) {
-          jobs.set(jobId, { status: 'failed', error: `ERROR: ${error}` });
+          jobs.set(jobId, { status: 'failed', error: errorText(error) });
           return;
         }
 
@@ -628,7 +639,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
             maxTokens: numberOfTokens,
           });
           if (topLevelError) {
-            jobs.set(jobId, { status: 'failed', error: `ERROR: ${JSON.stringify(topLevelError)}` });
+            jobs.set(jobId, { status: 'failed', error: errorText(topLevelError) });
             return;
           }
           resp = chatResponse;
@@ -828,22 +839,13 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
 
         const plugin = adminforth.activatedPlugins.find(p => 
           p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
-          p.pluginOptions.pathColumnName === key
+          p.pluginOptions?.pathColumnName === key
         );
         if (!plugin) {
           throw new Error(`Plugin for attachment field '${key}' not found in resource '${this.resourceConfig.resourceId}', please check if Upload Plugin is installed on the field ${key}`);
         }
         if (!plugin.pluginOptions || !plugin.pluginOptions.storageAdapter) {
           throw new Error(`Upload Plugin for attachment field '${key}' in resource '${this.resourceConfig.resourceId}' is missing a storageAdapter configuration.`);
-        }
-        if (typeof plugin.pluginOptions.storageAdapter.objectCanBeAccesedPublicly !== 'function') {
-          throw new Error(`Upload Plugin for attachment field '${key}' in resource '${this.resourceConfig.resourceId}' uses a storage adapter without 'objectCanBeAccesedPublicly' method.`);
-        }
-        if (!plugin.pluginOptions.storageAdapter.objectCanBeAccesedPublicly()) {
-          throw new Error(`Upload Plugin for attachment field '${key}' in resource '${this.resourceConfig.resourceId}' 
-            uses adapter which is not configured to store objects in public way, so it will produce only signed private URLs which can not be used in HTML text of blog posts.
-            Please configure adapter in such way that it will store objects publicly (e.g.  for S3 use 'public-read' ACL).  
-          `);
         }
         this.outputImagesPluginInstanceIds[key] = plugin.pluginInstanceId;
       }
@@ -995,7 +997,7 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
     for (const key of Object.keys(this.options.generateImages || {})) {
       const uploadPlugin = this.adminforth.activatedPlugins.find(p =>
         p.resourceConfig?.resourceId === this.resourceConfig.resourceId &&
-        p.pluginOptions.pathColumnName === key
+        p.pluginOptions?.pathColumnName === key
       ) as any;
       const holder = { [key]: record[key] };
       await uploadPlugin.genPreviewUrl(holder);
@@ -1351,6 +1353,9 @@ export default class  BulkAiFlowPlugin extends AdminForthPlugin {
       handler: async ({ body, adminUser, headers, response }) => {
         const data = body as z.infer<typeof updateRateLimitsBodySchema>;
         const actionType = data.actionType;
+        if (!await this.isAllowedToGenerate(adminUser, ActionCheckSource.EditRequest)) {
+          return { ok: false, notAllowed: true, error: "You are not allowed to run AI generation" };
+        }
         if (actionType === 'analyze' && this.options.rateLimits?.fillFieldsFromImages) {
           if (await this.checkRateLimit("fillFieldsFromImages" ,this.options.rateLimits.fillFieldsFromImages, headers)) {
             return {ok: false, error: "Rate limit exceeded for image analyze" };

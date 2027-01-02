@@ -327,7 +327,11 @@ function resetGlobalState() {
 }
 
 function getActionLabel(actionType: GenerationAction) {
-  return actionType.replace('_', ' ');
+  return {
+    generate_images: t('Image generation'),
+    analyze: t('Filling fields from images'),
+    analyze_no_images: t('Filling fields'),
+  }[actionType];
 }
 
 function getGenerationFailureGroupKey(actionType: GenerationAction, error: string) {
@@ -357,9 +361,12 @@ function showGenerationFailureSummary() {
     const failedCount = group.recordIds.size;
     const firstRecordId = Array.from(group.recordIds)[0];
     adminforth.alert({
-      message: t(
-        `Generation action "${getActionLabel(group.actionType)}" failed for ${failedCount} record(s). First failed record: ${firstRecordId}. Error: ${group.error}`,
-      ),
+      message: t('{action} failed for {failedCount} record(s). First failed record: {record}. Error: {error}', {
+        action: getActionLabel(group.actionType),
+        failedCount,
+        record: recordsById.get(firstRecordId)?.label || firstRecordId,
+        error: group.error,
+      }),
       variant: 'danger',
       timeout: 'unlimited',
     });
@@ -584,7 +591,7 @@ async function checkRateLimits(actions?: GenerationAction[]): Promise<{ ok: bool
       });
       if (rateLimitRes?.error || rateLimitRes?.ok === false) {
         adminforth.alert({
-          message: t(`Rate limit exceeded for "${getActionLabel(actionType)}" action. Please try again later.`),
+          message: rateLimitRes?.notAllowed ? t(rateLimitRes.error) : t('Rate limit exceeded: {action}. Please try again later.', { action: getActionLabel(actionType) }),
           variant: 'danger',
           timeout: 'unlimited',
         });
@@ -594,7 +601,7 @@ async function checkRateLimits(actions?: GenerationAction[]): Promise<{ ok: bool
       sessionIds.push(rateLimitRes.sessionId);
     } catch (e) {
       adminforth.alert({
-        message: t(`Error checking rate limit for "${getActionLabel(actionType)}" action.`),
+        message: t('Error checking rate limit: {action}.', { action: getActionLabel(actionType) }),
         variant: 'danger',
         timeout: 'unlimited',
       });
@@ -643,7 +650,7 @@ async function runActionForRecord(record: RecordState, actionType: GenerationAct
 
   if (createJobResponse?.error || !createJobResponse?.jobId) {
     record.aiStatus[responseFlag] = true;
-    applyJobFailure(record, actionType, createJobResponse?.error || `Failed to ${getActionLabel(actionType)}. Please, try to re-run the action.`);
+    applyJobFailure(record, actionType, createJobResponse?.error || t('Failed to create job. Please, try to re-run the action.'));
     throw new Error(createJobResponse?.error || 'Failed to create job');
   }
 
@@ -1126,7 +1133,7 @@ async function regenerateCell({ recordId, fieldName }: { recordId: string | numb
     if (!jobResponse?.ok) {
       const error = jobResponse?.error || t('Unknown error');
       adminforth.alert({
-        message: t(`Regeneration action failed for record: ${recordId}. Error: ${error}`),
+        message: t('Regeneration action failed for record: {recordId}. Error: {error}', { recordId, error }),
         variant: 'danger',
         timeout: 'unlimited',
       });
